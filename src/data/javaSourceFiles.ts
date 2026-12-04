@@ -487,8 +487,123 @@ public class SupermercadoApp extends JFrame {
     }
 
     public static void main(String[] args) {
+        try {
+            UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName());
+        } catch (Exception ignored) {
+        }
         SwingUtilities.invokeLater(() -> new SupermercadoApp().setVisible(true));
     }
 }`,
   },
+  {
+    nombre: 'build-ejecutable.yml',
+    paquete: '.github/workflows',
+    descripcion:
+      'Flujo de GitHub Actions que compila automáticamente SuperCaja.jar y SuperCaja.exe al subir el proyecto a GitHub.',
+    codigo: `name: Compilar Ejecutable Java (SuperCaja)
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-ejecutable:
+    runs-on: windows-latest
+
+    steps:
+      - name: Descargar repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Java JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Compilar archivos Java y generar SuperCaja.jar
+        shell: pwsh
+        run: |
+          $srcDir = if (Test-Path "java-src/supermercado") { "java-src" } else { "src" }
+          New-Item -ItemType Directory -Force -Path out | Out-Null
+          New-Item -ItemType Directory -Force -Path dist-java | Out-Null
+          $archivos = Get-ChildItem -Path "$srcDir/supermercado" -Filter "*.java" | ForEach-Object { $_.FullName }
+          javac -encoding UTF-8 -d out $archivos
+          jar cfe dist-java/SuperCaja.jar supermercado.SupermercadoApp -C out .
+
+      - name: Empaquetar ejecutable nativo Windows (.exe)
+        shell: pwsh
+        run: |
+          jpackage \`
+            --type app-image \`
+            --name SuperCaja \`
+            --input dist-java \`
+            --main-jar SuperCaja.jar \`
+            --main-class supermercado.SupermercadoApp \`
+            --dest dist-win \`
+            --app-version 1.0.0 \`
+            --vendor "SuperCaja"
+          Compress-Archive -Path dist-win/SuperCaja -DestinationPath dist-java/SuperCaja-Windows-EXE.zip -Force
+
+      - name: Subir artefactos ejecutables (.jar y .exe)
+        uses: actions/upload-artifact@v4
+        with:
+          name: SuperCaja-Ejecutables
+          path: |
+            dist-java/SuperCaja.jar
+            dist-java/SuperCaja-Windows-EXE.zip
+
+      - name: Publicar Release en GitHub con archivos ejecutables
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.0-ejecutable
+          name: SuperCaja Ejecutable (JAR + Windows EXE)
+          make_latest: true
+          body: |
+            Archivos ejecutables compilados automáticamente para ver y usar el programa:
+            - **SuperCaja-Windows-EXE.zip**: Descomprimir y abrir \`SuperCaja/SuperCaja.exe\` en Windows (no requiere Java instalado).
+            - **SuperCaja.jar**: Archivo ejecutable Java multiplataforma (doble clic o \`java -jar SuperCaja.jar\`).
+          files: |
+            dist-java/SuperCaja.jar
+            dist-java/SuperCaja-Windows-EXE.zip`,
+  },
+  {
+    nombre: 'ejecutar_windows.bat',
+    paquete: 'raiz',
+    descripcion:
+      'Script para Windows que compila el proyecto Java en un SuperCaja.jar ejecutable y lo abre al instante si tienes JDK instalado.',
+    codigo: `@echo off
+chcp 65001 >nul
+if not exist out mkdir out
+javac -encoding UTF-8 -d out java-src\\supermercado\\*.java
+if errorlevel 1 (
+  echo Error al compilar. Verifique que tiene instalado Java JDK.
+  pause
+  exit /b 1
+)
+jar cfe SuperCaja.jar supermercado.SupermercadoApp -C out .
+echo SuperCaja.jar generado correctamente. Iniciando programa...
+start "" javaw -jar SuperCaja.jar`,
+  },
 ];
+
+export const README_GITHUB = `# SuperCaja - Aplicación Java de Supermercado
+
+Aplicación de caja registradora con captura por escáner, implementación de **Lista Enlazada**, **Arreglo de 10 productos**, incremento de precios en 5% y facturación con IVA del 19%.
+
+## Cómo obtener el archivo ejecutable en GitHub
+
+1. Sube este proyecto completo a tu repositorio de GitHub (asegúrate de incluir la carpeta \`.github/workflows/\`).
+2. GitHub ejecutará automáticamente el flujo **Compilar Ejecutable Java (SuperCaja)** en la pestaña **Actions**.
+3. Al finalizar (~1 minuto), entra en **Releases** (panel derecho del repositorio) o en el resultado del flujo en **Actions** y descarga:
+   - \`SuperCaja-Windows-EXE.zip\`: descomprímelo y abre \`SuperCaja/SuperCaja.exe\` para usar el programa directamente en Windows (sin necesidad de instalar Java).
+   - \`SuperCaja.jar\`: ejecutable Java multiplataforma (\`java -jar SuperCaja.jar\`).
+
+## Ejecución local rápida (Windows con Java JDK)
+
+Haz doble clic en \`ejecutar_windows.bat\` para compilar \`SuperCaja.jar\` y abrir la ventana Swing automáticamente.
+`;
+
