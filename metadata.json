@@ -1,0 +1,6 @@
+{
+  "name": "SuperCaja POS",
+  "description": "Aplicación de caja registradora de supermercado con captura por escáner, gestión de productos mediante listas enlazadas y arreglos, generación de factura con IVA 19% e interfaz Java.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
